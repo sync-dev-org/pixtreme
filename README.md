@@ -7,7 +7,7 @@
 
 GPU-first image processing for C, C++ and Python, built on CUDA.
 
-**[API reference and documentation](https://sync-dev-org.github.io/pixtreme/docs/)** — the complete public API (15 modules, 169 public functions) with per-function contracts, plus the full performance report.
+**[API reference and documentation](https://sync-dev-org.github.io/pixtreme/docs/)** — the complete public API (16 modules) with per-function contracts, plus the full performance report.
 
 ## Why pixtreme
 
@@ -31,7 +31,7 @@ construct a new `px.core.Frame` and copy its colorspace, gamma, channels, matrix
   where their contracts allow it.
 - Floating-point working values are not clipped to `[0, 1]`: negative values, highlights above 1.0, and filter
   overshoot remain valid scene data until an explicit quantization or clipping boundary.
-- The package root exposes 15 focused modules, including `core`, and `__version__`. Named tokens match
+- The package root exposes 16 focused modules, including `core`, and `__version__`. Named tokens match
   case-insensitively and separator-insensitively (`Rec.709`, `rec 709`, and `REC_709` name the same token; see the
   [token reference](https://sync-dev-org.github.io/pixtreme/tokens/)), are validated immediately, and have no
   environment-dependent defaults.
@@ -131,14 +131,14 @@ Read an image into GPU memory, work in scene-linear ACEScg, and quantize only at
 import pixtreme as px
 
 frame = px.io.read_image("input.png")
-working = px.color.rgb_to_rgb(frame, output_colorspace="ACEScg", output_gamma="linear")
+working = px.color.convert(frame, colorspace="ACEScg", gamma="linear")
 working = px.filter.sharpen(working, amount=0.5)
-output = px.color.rgb_to_rgb(working, output_colorspace="sRGB", output_gamma="sRGB")
-px.io.write_png("output.png", px.values.quantize(output, bit_depth=8))
+output = px.color.convert(working, colorspace="sRGB", gamma="sRGB")
+px.io.write_png("output.png", px.color.convert(output, dtype="uint8", bit_depth=8, range="full"))
 ```
 
 `px.io.read_image` returns a `px.core.Frame` whose pixels already reside on the GPU. Processing remains float32 and
-unclipped; `px.values.quantize` is the explicit normalized-float-to-integer boundary required by PNG.
+unclipped; `px.color.convert(..., dtype="uint8")` is the explicit normalized-float-to-integer boundary required by PNG.
 
 ## API tour
 
@@ -147,14 +147,20 @@ Operations live under their feature modules.
 `Frame` has no operation methods.
 
 Packed pixels use [`px.PixelBuffer`](https://sync-dev-org.github.io/pixtreme/reference/io/#pixelbuffer), which holds GPU byte storage together with
-format, dimensions, plane offsets and pitches, and color declarations. The `px.io` conversion functions exchange
-pixels between a PixelBuffer and a Frame.
+format, dimensions, plane offsets and pitches, and color declarations. The `px.core.to_frame` and `px.core.to_pixel_buffer` functions exchange
+pixels between a PixelBuffer and a Frame, optionally converting color in the same call.
+
+For JPEG and JPEG 2000, `px.io.read_image` and `px.io.decode_image` accept
+`output_type=px.PixelBuffer` to retain native component samples. The format-specific
+JPEG and JPEG 2000 readers accept the same selector. Omit `output_type` to get a
+`px.core.Frame`. The shared names `px.io.write_jpeg`, `px.io.encode_jpeg`,
+`px.io.write_jpeg2000` and `px.io.encode_jpeg2000` accept either a Frame or a PixelBuffer.
 
 | Namespace | Public members | Responsibility |
 |---|---|---|
-| `px.core` | `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, and the named-token `Literal` aliases | Core types, CUDA graph capture, channel normalization, and closed vocabulary |
-| `px.io` | `read_image`, `read_<format>`, `write_<format>`, `write_exr_channels`, `encode_exr_channels`, `read_header`, `read_lut`, `decode_lut`, `write_lut`, `decode_image`, `decode_<format>`, `encode_<format>`, `from_tensor`, `to_tensor`, `from_pixel_buffer`, `to_pixel_buffer`, `repack_pixel_buffer`, `read_image_as_pixel_buffer`, `decode_image_as_pixel_buffer`, `write_jpeg_from_pixel_buffer`, `encode_jpeg_from_pixel_buffer`, `write_jpeg2000_from_pixel_buffer`, `encode_jpeg2000_from_pixel_buffer` | File, byte, device-array, LUT, and PixelBuffer conversion boundaries |
-| `px.color` | `apply_lut`, `gamma_to_linear`, `hsv_to_rgb`, `linear_to_gamma`, `rgb_to_grayscale`, `rgb_to_hsv`, `rgb_to_rgb`, `rgb_to_ycbcr`, `ycbcr_to_rgb`, `ycbcr_to_ycbcr`, `equalize_histogram`, `clahe`, `chromatic_adaptation`, `white_balance`, `white_point_simulation`, `grade` | Colorimetry, transfer functions, YCbCr/HSV, LUTs, histogram operations, white-point adaptation, per-channel Lift / Gamma / Gain, and explicit tonemapping |
+| `px.core` | `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, `relabel`, `cast`, `to_frame`, `to_pixel_buffer`, and the named-token `Literal` aliases | Core types and declarations, literal casting, image-type exchange, CUDA graph capture, channel normalization, and closed vocabulary |
+| `px.io` | `read_image`, `read_<format>`, `write_<format>`, `write_exr_channels`, `encode_exr_channels`, `read_header`, `read_lut`, `decode_lut`, `write_lut`, `decode_image`, `decode_<format>`, `encode_<format>`, `from_tensor`, `to_tensor` | File, byte, device-array, and LUT I/O; typed Frame and PixelBuffer image I/O |
+| `px.color` | `apply_lut`, `convert`, `equalize_histogram`, `clahe`, `chromatic_adaptation`, `white_balance`, `white_point_simulation`, `grade` | Colorimetry, transfer functions, YCbCr/HSV, LUTs, histogram operations, white-point adaptation, per-channel Lift / Gamma / Gain, and explicit tonemapping |
 | `px.filter` | `gaussian_blur`, `box_blur`, `median_blur`, `bilateral_blur`, `directional_blur`, `zoom_blur`, `spin_blur`, `vector_blur`, `lens_blur`, `sobel`, `laplacian`, `difference_of_gaussians`, `canny`, `sharpen`, `unsharp_mask`, `convolve_box` | Blur, derivatives, edges, sharpening, and convolution |
 | `px.transform` | `resize`, `warp_affine`, `stack` | Geometry and multi-image layout |
 | `px.draw` | `Path`, `Drawing`, `add_*`, `transform`, `round_corners`, `dash`, `group`, `render`, `text`, `Font` | Immutable shape construction, GPU rendering, and text |
@@ -162,7 +168,7 @@ pixels between a PixelBuffer and a Frame.
 | `px.morphology` | `erosion`, `dilation`, `opening`, `closing`, `morphological_gradient`, `white_tophat`, `black_tophat` | Morphological image operations |
 | `px.metrics` | `psnr`, `ssim`, `ssim_map`, `vmaf` | Image and video quality scores and response maps |
 | `px.feature` | `corner_harris`, `match_template` | Image-feature response maps |
-| `px.values` | `quantize`, `dequantize`, `cast_dtype`, `recode_dtype` | Pixel-value scale conversion, quantization, and storage representation |
+| `px.values` | `bit_depths`, `get_domain` | Pixel-value code-grid queries |
 | `px.channel` | `shuffle` | Channel routing and assembly without implicit color meaning changes |
 | `px.composite` | `merge` | Transform-aware multi-image compositing |
 | `px.fonts` | `font_path`, `available` | Bundled and installed font-file discovery |
@@ -170,10 +176,10 @@ pixels between a PixelBuffer and a Frame.
 Render the Quickstart's scene-linear `working` frame through the analytic ACES 2.0 Output Transform:
 
 ```python
-display = px.color.rgb_to_rgb(
+display = px.color.convert(
     working,
-    output_colorspace="sRGB",
-    output_gamma="sRGB",
+    colorspace="sRGB",
+    gamma="sRGB",
     tonemap="ACES-2.0",
 )
 ```
@@ -182,7 +188,7 @@ The bytes boundary mirrors the file boundary without inventing a host-array API:
 
 ```python
 png_bytes = px.io.encode_png(
-    px.values.quantize(display, bit_depth=8),
+    px.color.convert(display, dtype="uint8", bit_depth=8, range="full"),
     compression_level=4,
 )
 round_trip = px.io.decode_image(png_bytes)
