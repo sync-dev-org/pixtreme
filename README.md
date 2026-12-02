@@ -158,7 +158,7 @@ JPEG and JPEG 2000 readers accept the same selector. Omit `output_type` to get a
 
 | Namespace | Public members | Responsibility |
 |---|---|---|
-| `px.core` | `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, `relabel`, `cast`, `to_frame`, `to_pixel_buffer`, and the named-token `Literal` aliases | Core types and declarations, literal casting, image-type exchange, CUDA graph capture, channel normalization, and closed vocabulary |
+| `px.core` | `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, `relabel`, `cast`, `to_frame`, `to_pixel_buffer`, `bit_depths`, `value_domain`, and the named-token `Literal` aliases | Core types and declarations, literal casting, image-type exchange, value-scale queries, CUDA graph capture, channel normalization, and closed vocabulary |
 | `px.io` | `read_image`, `read_<format>`, `write_<format>`, `write_exr_channels`, `encode_exr_channels`, `read_header`, `read_lut`, `decode_lut`, `write_lut`, `decode_image`, `decode_<format>`, `encode_<format>`, `from_tensor`, `to_tensor` | File, byte, device-array, and LUT I/O; typed Frame and PixelBuffer image I/O |
 | `px.color` | `apply_lut`, `convert`, `equalize_histogram`, `clahe`, `chromatic_adaptation`, `white_balance`, `white_point_simulation`, `grade` | Colorimetry, transfer functions, YCbCr/HSV, LUTs, histogram operations, white-point adaptation, per-channel Lift / Gamma / Gain, and explicit tonemapping |
 | `px.filter` | `gaussian_blur`, `box_blur`, `median_blur`, `bilateral_blur`, `directional_blur`, `zoom_blur`, `spin_blur`, `vector_blur`, `lens_blur`, `sobel`, `laplacian`, `difference_of_gaussians`, `canny`, `sharpen`, `unsharp_mask`, `convolve_box` | Blur, derivatives, edges, sharpening, and convolution |
@@ -168,7 +168,6 @@ JPEG and JPEG 2000 readers accept the same selector. Omit `output_type` to get a
 | `px.morphology` | `erosion`, `dilation`, `opening`, `closing`, `morphological_gradient`, `white_tophat`, `black_tophat` | Morphological image operations |
 | `px.metrics` | `psnr`, `ssim`, `ssim_map`, `vmaf` | Image and video quality scores and response maps |
 | `px.feature` | `corner_harris`, `match_template` | Image-feature response maps |
-| `px.values` | `bit_depths`, `get_domain` | Pixel-value code-grid queries |
 | `px.channel` | `shuffle` | Channel routing and assembly without implicit color meaning changes |
 | `px.composite` | `merge` | Transform-aware multi-image compositing |
 | `px.fonts` | `font_path`, `available` | Bundled and installed font-file discovery |
