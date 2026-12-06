@@ -86,7 +86,7 @@ including operations without a CPU comparison.
 - NVIDIA driver R580 or newer
 - An NVIDIA GPU with compute capability 7.5 or higher
 
-The 2.x wheels target Linux x86_64 (`manylinux_2_28`) and native Windows x86_64 (`win_amd64`).
+The 3.x wheels target Linux x86_64 (`manylinux_2_28`) and native Windows x86_64 (`win_amd64`).
 Each platform has one `cp312-abi3` wheel for standard CPython 3.12 or newer; free-threaded builds are not supported.
 WSL2 uses the Linux wheel. On native Windows, `import pixtreme` registers the package's DLL directory before
 loading its native modules.
@@ -121,7 +121,7 @@ Download Linux and Windows wheels, prebuilt SDK archives, and `SHA256SUMS` from
 [GitHub Releases](https://github.com/sync-dev-org/pixtreme/releases). Both platform wheels are also available on PyPI.
 The [C and C++ SDK guide](https://sync-dev-org.github.io/pixtreme/cpp/) explains how to use the headers,
 shared library, and CMake package supplied in each platform's SDK archive and wheel.
-The Windows SDK includes `pixtreme-2.dll` and the `pixtreme.lib` import library.
+The Windows SDK includes `pixtreme-3.dll` and the `pixtreme.lib` import library.
 
 ## Quickstart
 
@@ -262,7 +262,7 @@ Color processing is explicit, metadata-aware, and designed to preserve scene val
 
 ## Status & license
 
-The 2.x series provides native C++ support behind the Python API on Linux and Windows.
+The 3.x series provides native C++ support behind the Python API on Linux and Windows.
 The 1.x series accepts bug fixes only. The 1.x implementation
 is a ground-up rewrite and does not connect to the 0.x codebase. The
 final 0.x release remains available as [pixtreme 0.9.0 on PyPI](https://pypi.org/project/pixtreme/0.9.0/). See the [changelog](https://sync-dev-org.github.io/pixtreme/changelog/) for the
