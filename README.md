@@ -143,8 +143,13 @@ unclipped; `px.color.convert(..., dtype="uint8")` is the explicit normalized-flo
 ## API tour
 
 The package root exposes the feature modules, `Lut1D`, `Lut3D`, `NDArray`, `PixelBuffer`, `PixelBufferLayout` and `__version__`.
-Operations live under their feature modules.
-`Frame` has no operation methods.
+Operations live under their feature modules. Device values identify a backend and index, for example
+`px.core.Device("cuda", 0)` or `device="cuda:0"`. This binary provides CUDA execution.
+The [device and stream reference](https://sync-dev-org.github.io/pixtreme/tokens/#backend-and-device-values)
+defines availability, omitted arguments and reserved backend names. Common stream arguments accept pixtreme
+Streams; CUDA operations also accept CuPy/PyTorch stream protocol objects. Wrap native integers with
+`px.cuda.stream_borrow` before passing them to an operation.
+`Frame` methods manage storage, views and synchronization.
 
 Packed pixels use [`px.PixelBuffer`](https://sync-dev-org.github.io/pixtreme/reference/io/#pixelbuffer), which holds GPU byte storage together with
 format, dimensions, plane offsets and pitches, and color declarations. The `px.core.to_frame` and `px.core.to_pixel_buffer` functions exchange
@@ -158,7 +163,8 @@ JPEG and JPEG 2000 readers accept the same selector. Omit `output_type` to get a
 
 | Namespace | Public members | Responsibility |
 |---|---|---|
-| `px.core` | `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, `relabel`, `cast`, `to_frame`, `to_pixel_buffer`, `bit_depths`, `value_domain`, and the named-token `Literal` aliases | Core types and declarations, literal casting, image-type exchange, value-scale queries, CUDA graph capture, channel normalization, and closed vocabulary |
+| `px.core` | `Device`, `backend_default`, `backend_is_available`, `device_is_available`, `Frame`, `Lut3D`, `Lut1D`, `Stream`, `Event`, `Graph`, `capture_begin`, `capture_end`, `channels`, `relabel`, `cast`, `to_frame`, `to_pixel_buffer`, `bit_depths`, `value_domain`, and the named-token `Literal` aliases | Core types and declarations, literal casting, image-type exchange, value-scale queries, graph recording and replay, channel normalization, and closed vocabulary |
+| `px.cuda` | `stream_borrow`, `stream_get_native`, `stream_create`, `pixel_buffer_borrow` | CUDA native resource exchange and stream creation flags |
 | `px.io` | `read_image`, `read_<format>`, `write_<format>`, `write_exr_channels`, `encode_exr_channels`, `read_header`, `read_lut`, `decode_lut`, `write_lut`, `decode_image`, `decode_<format>`, `encode_<format>`, `from_tensor`, `to_tensor` | File, byte, device-array, and LUT I/O; typed Frame and PixelBuffer image I/O |
 | `px.color` | `apply_lut`, `convert`, `equalize_histogram`, `clahe`, `chromatic_adaptation`, `white_balance`, `white_point_simulation`, `grade` | Colorimetry, transfer functions, YCbCr/HSV, LUTs, histogram operations, white-point adaptation, per-channel Lift / Gamma / Gain, and explicit tonemapping |
 | `px.filter` | `gaussian_blur`, `box_blur`, `median_blur`, `bilateral_blur`, `directional_blur`, `zoom_blur`, `spin_blur`, `vector_blur`, `lens_blur`, `sobel`, `laplacian`, `difference_of_gaussians`, `canny`, `sharpen`, `unsharp_mask`, `convolve_box` | Blur, derivatives, edges, sharpening, and convolution |
