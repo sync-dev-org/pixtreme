@@ -90,8 +90,8 @@ The 3.x wheels target Linux x86_64 (`manylinux_2_28`) and native Windows x86_64 
 Each platform has one `cp312-abi3` wheel for standard CPython 3.12 or newer; free-threaded builds are not supported.
 WSL2 uses the Linux wheel. On native Windows, `import pixtreme` registers the package's DLL directory before
 loading its native modules.
-Binary wheels need no C++ compiler or CUDA toolkit. Source builds require a C++17 compiler (MSVC on Windows)
-and C/C++ and CUDA 13 build dependencies supplied through Conan; Windows builds also need the Windows SDK.
+Binary wheels need no C++ compiler or CUDA toolkit. Source builds require a C++20 compiler (GCC 14 by default on Linux,
+MSVC on Windows) and C/C++ and CUDA 13 build dependencies supplied through Conan. Windows builds also need the Windows SDK.
 DWA compression uses native CPU workers. DWA reads decode entropy streams
 on the CPU and reconstruct dense colour blocks on the supplied CUDA stream. When `stream` is omitted, they use
 the C++ interface's default stream. Subsequent image processing continues on the GPU.
