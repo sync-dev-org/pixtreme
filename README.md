@@ -2,26 +2,26 @@
 
 [![PyPI](https://img.shields.io/pypi/v/pixtreme.svg)](https://pypi.org/project/pixtreme/)
 ![Python](https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB.svg)
-![CUDA](https://img.shields.io/badge/CUDA-13.x-76B900.svg)
+![Backends](https://img.shields.io/badge/Backends-CPU%20%7C%20CUDA%2013.x-76B900.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/sync-dev-org/pixtreme/blob/main/LICENSE)
 
-GPU-first image processing for C, C++ and Python, built on CUDA.
+GPU-first image processing for C, C++ and Python, built on CUDA, with a CPU backend for Linux, Windows and macOS.
 
 **[API reference and documentation](https://sync-dev-org.github.io/pixtreme/docs/)** — the complete public API with per-function contracts, plus the full performance report.
 
 ## Why pixtreme
 
-pixtreme keeps image data on the NVIDIA GPU and makes a metadata-bearing `Frame` the common value passed between
-operations. A `Frame` holds HWC GPU pixels together with colorspace, transfer, channel, and YCbCr-matrix claims,
-so color meaning travels with pixels instead of living in ambient configuration.
+pixtreme passes images between operations as `Frame` objects. A `Frame` keeps HWC pixels on the selected device
+along with their colorspace, transfer function, channels, and YCbCr matrix. Each operation can use this information
+directly from the image.
 
 Frame and `px.NDArray` provide `view()` to share pixels with an independent description,
 and `clone(stream=None)` to duplicate pixels. Python `copy.copy` and `copy.deepcopy`
 also duplicate pixels; use `view()` when sharing is intended.
 
-GPU arrays enter through DLPack; CuPy and PyTorch are optional external libraries.
-Install the library you use separately. Use `cupy.from_dlpack(frame)` or
-`torch.from_dlpack(frame)` to share writable pixels.
+CPU and CUDA arrays enter through DLPack; CuPy and PyTorch are optional external libraries.
+Install the library you use separately. Use `torch.from_dlpack(frame)` on either backend
+or `cupy.from_dlpack(frame)` on CUDA to share writable pixels.
 DLPack orders the consumer stream after recorded writers and keeps the pixel owner alive.
 Read shape and dtype through `frame.shape` and `frame.dtype`. To replace the pixel storage,
 construct a new `px.core.Frame` and copy its colorspace, gamma, channels, matrix, range, and bit_depth.
@@ -40,7 +40,7 @@ construct a new `px.core.Frame` and copy its colorspace, gamma, channels, matrix
 
 ## Performance
 
-pixtreme does its image work on the GPU. The table compares pixtreme's median time with a widely used CPU library
+These benchmarks use the CUDA backend. The table compares pixtreme's median time with a widely used CPU library
 doing the same work on the same machine, measured in two ways:
 
 - **A**: from a GPU `Frame` to a GPU `Frame`. The CPU library's time includes copying the image from the GPU and
@@ -80,28 +80,34 @@ including operations without a CPU comparison.
 
 ## Requirements
 
-- Linux x86_64 (including WSL2) or Windows x86_64
-- Python 3.12 or newer
-- CUDA 13.x
-- NVIDIA driver R580 or newer
-- An NVIDIA GPU with compute capability 7.5 or higher
+pixtreme runs on standard CPython 3.12 or newer. Free-threaded builds are not supported.
 
-The 3.x wheels target Linux x86_64 (`manylinux_2_28`) and native Windows x86_64 (`win_amd64`).
-Each platform has one `cp312-abi3` wheel for standard CPython 3.12 or newer; free-threaded builds are not supported.
-WSL2 uses the Linux wheel. On native Windows, `import pixtreme` registers the package's DLL directory before
-loading its native modules.
-Binary wheels need no C++ compiler or CUDA toolkit. Source builds require a C++20 compiler (GCC 14 by default on Linux,
-MSVC on Windows) and C/C++ and CUDA 13 build dependencies supplied through Conan. Windows builds also need the Windows SDK.
-DWA compression uses native CPU workers. DWA reads decode entropy streams
-on the CPU and reconstruct dense colour blocks on the supplied CUDA stream. When `stream` is omitted, they use
-the C++ interface's default stream. Subsequent image processing continues on the GPU.
+| Platform | Wheel platform tag | Backends |
+|---|---|---|
+| Linux x86_64, including WSL2 | `manylinux_2_28_x86_64` | CUDA (primary), CPU |
+| Windows x86_64 | `win_amd64` | CUDA (primary), CPU |
+| macOS 26 or newer on Apple silicon | `macosx_26_0_arm64` | CPU |
 
-WSL2 is supported with the Windows NVIDIA driver and a working CUDA device. Depending on the WSL installation,
-`nvidia-smi` may be available at `/usr/lib/wsl/lib/nvidia-smi` rather than on the default `PATH`.
+The CPU backend runs without a GPU or an NVIDIA driver. On Linux and Windows, pass `device="cpu"` when
+reading or creating an image or reading a LUT to use the CPU. If CUDA is unavailable, pixtreme raises
+an error when an operation requests the default CUDA device. On macOS, the CPU is the only execution device.
+
+The CUDA backend requires an NVIDIA GPU with compute capability 7.5 or higher and NVIDIA driver R580
+or newer for CUDA 13.x. Under WSL2, use the Linux wheel and install the NVIDIA driver on Windows for CUDA.
+WSL2 may place `nvidia-smi` at `/usr/lib/wsl/lib/nvidia-smi` outside the default `PATH`.
+
+Each platform has one `cp312-abi3` wheel. Installing a wheel requires no compiler or CUDA toolkit.
+On Windows, `import pixtreme` registers the package's DLL directory before loading native modules.
+
+Source builds use Conan for C and C++ dependencies and require a C++20 compiler (GCC 14 on Linux,
+MSVC with the Windows SDK on Windows, or Apple Clang 21 on macOS). Builds that include CUDA also use
+CUDA 13 build dependencies from Conan. For a CPU-only source build, set both `PIXTREME_PRIMARY_BACKEND`
+and `PIXTREME_BACKENDS` to `cpu` before building. To include both backends on Linux or Windows,
+set `PIXTREME_PRIMARY_BACKEND=cuda` and `PIXTREME_BACKENDS="cuda;cpu"`.
 
 ## Installation
 
-With pip:
+Install the wheel for your platform with pip:
 
 ```console
 python -m pip install pixtreme
@@ -117,15 +123,16 @@ Upgrading from 0.x? The 1.x series is a ground-up rewrite — see the [changelog
 
 ## Release packages
 
-Download Linux and Windows wheels, prebuilt SDK archives, and `SHA256SUMS` from
-[GitHub Releases](https://github.com/sync-dev-org/pixtreme/releases). Both platform wheels are also available on PyPI.
+Download wheels, prebuilt SDK archives, and `SHA256SUMS` for Linux, Windows, and macOS from
+[GitHub Releases](https://github.com/sync-dev-org/pixtreme/releases). PyPI also hosts all three wheels.
+SDK archive names include `cuda-cpu` on Linux and Windows and `cpu` on macOS.
 The [C and C++ SDK guide](https://sync-dev-org.github.io/pixtreme/cpp/) explains how to use the headers,
 shared library, and CMake package supplied in each platform's SDK archive and wheel.
 The Windows SDK includes `pixtreme-3.dll` and the `pixtreme.lib` import library.
 
 ## Quickstart
 
-Read an image into GPU memory, work in scene-linear ACEScg, and quantize only at the file boundary:
+Read an image on the primary device, work in scene-linear ACEScg, and quantize only at the file boundary:
 
 ```python
 import pixtreme as px
@@ -137,21 +144,22 @@ output = px.color.convert(working, colorspace="sRGB", gamma="sRGB")
 px.io.write_png("output.png", px.color.convert(output, dtype="uint8", bit_depth=8, range="full"))
 ```
 
-`px.io.read_image` returns a `px.core.Frame` whose pixels already reside on the GPU. Processing remains float32 and
-unclipped; `px.color.convert(..., dtype="uint8")` is the explicit normalized-float-to-integer boundary required by PNG.
+To run this example on the CPU on any supported platform, use `px.io.read_image("input.png", device="cpu")`.
+The following operations use the input Frame's device. Processing stays in float32 with unclipped values.
+The call to `px.color.convert(..., dtype="uint8")` converts normalized floats to integers for PNG.
 
 ## API tour
 
 The package root exposes the feature modules, `Lut1D`, `Lut3D`, `NDArray`, `PixelBuffer`, `PixelBufferLayout` and `__version__`.
 Operations live under their feature modules. Device values identify a backend and index, for example
-`px.core.Device("cuda", 0)` or `device="cuda:0"`. This binary provides CUDA execution.
+`px.core.Device("cuda", 0)` or `device="cpu"`.
 The [device and stream reference](https://sync-dev-org.github.io/pixtreme/tokens/#backend-and-device-values)
 defines availability, omitted arguments and reserved backend names. Common stream arguments accept pixtreme
 Streams; CUDA operations also accept CuPy/PyTorch stream protocol objects. Wrap native integers with
 `px.cuda.stream_borrow` before passing them to an operation.
 `Frame` methods manage storage, views and synchronization.
 
-Packed pixels use [`px.PixelBuffer`](https://sync-dev-org.github.io/pixtreme/reference/io/#pixelbuffer), which holds GPU byte storage together with
+Packed pixels use [`px.PixelBuffer`](https://sync-dev-org.github.io/pixtreme/reference/io/#pixelbuffer), which holds bytes on the selected device together with
 format, dimensions, plane offsets and pitches, and color declarations. The `px.core.to_frame` and `px.core.to_pixel_buffer` functions exchange
 pixels between a PixelBuffer and a Frame, optionally converting color in the same call.
 
@@ -169,7 +177,7 @@ JPEG and JPEG 2000 readers accept the same selector. Omit `output_type` to get a
 | `px.color` | `apply_lut`, `convert`, `equalize_histogram`, `clahe`, `chromatic_adaptation`, `white_balance`, `white_point_simulation`, `grade` | Colorimetry, transfer functions, YCbCr/HSV, LUTs, histogram operations, white-point adaptation, per-channel Lift / Gamma / Gain, and explicit tonemapping |
 | `px.filter` | `gaussian_blur`, `box_blur`, `median_blur`, `bilateral_blur`, `directional_blur`, `zoom_blur`, `spin_blur`, `vector_blur`, `lens_blur`, `sobel`, `laplacian`, `difference_of_gaussians`, `canny`, `sharpen`, `unsharp_mask`, `convolve_box` | Blur, derivatives, edges, sharpening, and convolution |
 | `px.transform` | `resize`, `warp_affine`, `stack` | Geometry and multi-image layout |
-| `px.draw` | `Path`, `Drawing`, `add_*`, `transform`, `round_corners`, `dash`, `group`, `render`, `text`, `Font` | Immutable shape construction, GPU rendering, and text |
+| `px.draw` | `Path`, `Drawing`, `add_*`, `transform`, `round_corners`, `dash`, `group`, `render`, `text`, `Font` | Immutable shape construction, rendering, and text |
 | `px.generate` | `ramp`, `grid`, `checkerboard`, `color_bars`, `fractal_noise`, `turbulent_noise`, `grain` | Procedural frames, test patterns, and noise |
 | `px.morphology` | `erosion`, `dilation`, `opening`, `closing`, `morphological_gradient`, `white_tophat`, `black_tophat` | Morphological image operations |
 | `px.metrics` | `psnr`, `ssim`, `ssim_map`, `vmaf` | Image and video quality scores and response maps |
@@ -209,7 +217,7 @@ drawing = px.draw.add_stroke(drawing, color=(1.0, 1.0, 1.0), width=2)
 outlined = px.draw.render(frame, drawing, aa="distance")
 ```
 
-Geometry construction uses host values. `render` evaluates the graph on its CUDA stream and preserves the input
+Geometry construction uses host values. `render` evaluates the graph on the selected stream and preserves the input
 Frame. See the [drawing tokens](https://sync-dev-org.github.io/pixtreme/docs/tokens/#draw-path-commands) for fill
 rules, stroke styles, modes, edits, and paint order.
 
@@ -230,12 +238,14 @@ files or bytes.
 
 EXR reads support scanline and tiled, single- and multipart files across all ten compression tokens; writes produce
 single-part scanline files for the same ten tokens. Every path uses a pixtreme-owned implementation, with no OpenEXR
-runtime dependency or fallback. Routing is fixed in source rather than benchmarked at runtime: NONE uses the native
-read lane; ZIP, ZIPS, and PXR24 use custom CPU reads; the remaining reads and every write use GPU lanes. A float32
-Frame written without `dtype` stores HALF by default; pass `dtype="float32"` for explicit FLOAT storage.
+runtime dependency or fallback. On the CUDA backend, NONE uses the native read path.
+ZIP, ZIPS, and PXR24 use custom CPU reads.
+The remaining reads and all writes use GPU paths. DWA reads decode entropy streams on the CPU and reconstruct
+dense color blocks on the selected CUDA stream.
+A float32 Frame written without `dtype` stores HALF by default; pass `dtype="float32"` for explicit FLOAT storage.
 
-WebP file reads and decoding from bytes use pixtreme's C++ and CUDA decoder (VP8, VP8L, and alpha), writing pixels
-directly into a GPU Frame. Still-image I/O supports RGBA with alpha. Malformed WebP input identified under RFC 6386
+WebP file reads and decoding from bytes produce a Frame on the selected device (VP8, VP8L, and alpha).
+Still-image I/O supports RGBA with alpha. Malformed WebP input identified under RFC 6386
 or RFC 9649 is rejected with a reason and a remedy. Encoding uses statically linked libwebp on the CPU and accepts
 `method` and `quality`.
 
@@ -249,7 +259,7 @@ Color processing is explicit, metadata-aware, and designed to preserve scene val
   specification and documented with its provenance and domain-extension rules in the
   [token reference](https://sync-dev-org.github.io/pixtreme/tokens/).
 - The analytic ACES 2.0 SDR 100-nit Output Transform evaluates the complete AP1 limit, Hellwig JMh, tone, chroma,
-  gamut-compression, limiting-RGB, reference-range, and display-encoding chain in one fused CUDA pass. Its 363-record
+  gamut-compression, limiting-RGB, reference-range, and display-encoding chain in one fused pass on CUDA. Its 363-record
   hue table is an algorithm parameter, not an RGB-grid output approximation; runtime evaluation uses no LUT
   interpolation and matches direct OpenColorIO 2.5.2 reference evaluation with `rtol=0`, `atol=2e-4`.
 - ACES 1.3 is also available as a formula-based one-pass transform. Both ACES generations are exposed only through
@@ -262,7 +272,7 @@ Color processing is explicit, metadata-aware, and designed to preserve scene val
 
 ## Status & license
 
-The 3.x series provides native C++ support behind the Python API on Linux and Windows.
+The Python API uses the native C++ library on Linux, Windows, and macOS.
 The 1.x series accepts bug fixes only. The 1.x implementation
 is a ground-up rewrite and does not connect to the 0.x codebase. The
 final 0.x release remains available as [pixtreme 0.9.0 on PyPI](https://pypi.org/project/pixtreme/0.9.0/). See the [changelog](https://sync-dev-org.github.io/pixtreme/changelog/) for the
