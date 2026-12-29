@@ -2,10 +2,10 @@
 
 [![PyPI](https://img.shields.io/pypi/v/pixtreme.svg)](https://pypi.org/project/pixtreme/)
 ![Python](https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB.svg)
-![Backends](https://img.shields.io/badge/Backends-CPU%20%7C%20CUDA%2013.x-76B900.svg)
+![Backends](https://img.shields.io/badge/Backends-CUDA%2013.x%20%7C%20Metal%20%7C%20CPU-76B900.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/sync-dev-org/pixtreme/blob/main/LICENSE)
 
-GPU-first image processing for C, C++ and Python, built on CUDA, with a CPU backend for Linux, Windows and macOS.
+GPU-first image processing for C, C++ and Python on NVIDIA GPUs and Apple silicon, with a CPU backend for Linux, Windows and macOS.
 
 **[API reference and documentation](https://sync-dev-org.github.io/pixtreme/docs/)** — the complete public API with per-function contracts, plus the full performance report.
 
@@ -19,14 +19,15 @@ Frame and `px.NDArray` provide `view()` to share pixels with an independent desc
 and `clone(stream=None)` to duplicate pixels. Python `copy.copy` and `copy.deepcopy`
 also duplicate pixels; use `view()` when sharing is intended.
 
-CPU and CUDA arrays enter through DLPack; CuPy and PyTorch are optional external libraries.
-Install the library you use separately. Use `torch.from_dlpack(frame)` on either backend
-or `cupy.from_dlpack(frame)` on CUDA to share writable pixels.
-DLPack orders the consumer stream after recorded writers and keeps the pixel owner alive.
+DLPack exchanges arrays on CPU, CUDA and Metal. Install CuPy, PyTorch or MLX separately if your application uses
+them. Use `torch.from_dlpack(frame)` on CPU, CUDA or supported PyTorch MPS builds, `cupy.from_dlpack(frame)` on CUDA,
+or `mlx.core.from_dlpack(frame, copy=False)` on Metal. For Metal, finish external writes before importing and
+use contiguous shared storage. See [DLPack exchange](https://sync-dev-org.github.io/pixtreme/reference/core/#metal-storage-exchange)
+for examples and CPU copies.
 Read shape and dtype through `frame.shape` and `frame.dtype`. To replace the pixel storage,
 construct a new `px.core.Frame` and copy its colorspace, gamma, channels, matrix, range, and bit_depth.
 
-- Native C++ and CUDA implementations process pixels without a GPU array library dependency.
+- Native C++, CUDA and Metal implementations process pixels without a GPU array library dependency.
 - Color conversion, format conversion, channel routing, and affine numeric transforms fuse work into a single pass
   where their contracts allow it.
 - Floating-point working values are not clipped to `[0, 1]`: negative values, highlights above 1.0, and filter
@@ -90,11 +91,14 @@ pixtreme runs on standard CPython 3.12 or newer. Free-threaded builds are not su
 |---|---|---|
 | Linux x86_64, including WSL2 | `manylinux_2_28_x86_64` | CUDA (primary), CPU |
 | Windows x86_64 | `win_amd64` | CUDA (primary), CPU |
-| macOS 26 or newer on Apple silicon | `macosx_26_0_arm64` | CPU |
+| macOS 26 or newer on Apple silicon | `macosx_26_0_arm64` | CPU (primary), Metal |
 
-The CPU backend runs without a GPU or an NVIDIA driver. On Linux and Windows, pass `device="cpu"` when
-reading or creating an image or reading a LUT to use the CPU. If CUDA is unavailable, pixtreme raises
-an error when an operation requests the default CUDA device. On macOS, the CPU is the only execution device.
+On macOS, pass `device="metal"` to read or create an image on the GPU. Pass `device="cpu"` to use the CPU
+on any supported platform. When you omit both device and stream and have no input image, pixtreme uses
+the primary backend reported by `px.core.backend_default()`. The macOS wheel keeps CPU as the default.
+On Linux and Windows, the default is CUDA.
+Operations on existing images follow the input device. If the default device is unavailable, pixtreme
+reports an error and explains how to select an available device.
 
 The CUDA backend requires an NVIDIA GPU with compute capability 7.5 or higher and NVIDIA driver R580
 or newer for CUDA 13.x. Under WSL2, use the Linux wheel and install the NVIDIA driver on Windows for CUDA.
@@ -106,8 +110,10 @@ On Windows, `import pixtreme` registers the package's DLL directory before loadi
 Source builds use Conan for C and C++ dependencies and require a C++20 compiler (GCC 14 on Linux,
 MSVC with the Windows SDK on Windows, or Apple Clang 21 on macOS). Builds that include CUDA also use
 CUDA 13 build dependencies from Conan. For a CPU-only source build, set both `PIXTREME_PRIMARY_BACKEND`
-and `PIXTREME_BACKENDS` to `cpu` before building. To include both backends on Linux or Windows,
-set `PIXTREME_PRIMARY_BACKEND=cuda` and `PIXTREME_BACKENDS="cuda;cpu"`.
+and `PIXTREME_BACKENDS` to `cpu` before building. For CUDA and CPU on Linux or Windows, set
+`PIXTREME_PRIMARY_BACKEND=cuda` and `PIXTREME_BACKENDS="cuda;cpu"`. For Metal and CPU on macOS,
+set `PIXTREME_PRIMARY_BACKEND=cpu` and `PIXTREME_BACKENDS="cpu;metal"` to match the macOS wheel.
+Metal source builds require Xcode with the Metal Toolchain installed.
 
 ## Installation
 
@@ -129,7 +135,7 @@ Upgrading from 0.x? The 1.x series is a ground-up rewrite — see the [changelog
 
 Download wheels, prebuilt SDK archives, and `SHA256SUMS` for Linux, Windows, and macOS from
 [GitHub Releases](https://github.com/sync-dev-org/pixtreme/releases). PyPI also hosts all three wheels.
-SDK archive names include `cuda-cpu` on Linux and Windows and `cpu` on macOS.
+SDK archive names include `cuda-cpu` on Linux and Windows and `cpu-metal` on macOS.
 The [C and C++ SDK guide](https://sync-dev-org.github.io/pixtreme/cpp/) explains how to use the headers,
 shared library, and CMake package supplied in each platform's SDK archive and wheel.
 The Windows SDK includes `pixtreme-3.dll` and the `pixtreme.lib` import library.
@@ -161,7 +167,9 @@ The [device and stream reference](https://sync-dev-org.github.io/pixtreme/tokens
 defines availability, omitted arguments and reserved backend names. Common stream arguments accept pixtreme
 Streams; CUDA operations also accept CuPy/PyTorch stream protocol objects. Wrap native integers with
 `px.cuda.stream_borrow` before passing them to an operation.
-`Frame` methods manage storage, views and synchronization.
+`Frame` methods manage storage, views and synchronization. Use the same
+[graph recording and replay API](https://sync-dev-org.github.io/pixtreme/reference/core/#graph-recording-and-replay)
+on CUDA, Metal and CPU.
 
 Packed pixels use [`px.PixelBuffer`](https://sync-dev-org.github.io/pixtreme/reference/io/#pixelbuffer), which holds bytes on the selected device together with
 format, dimensions, plane offsets and pitches, and color declarations. The `px.core.to_frame` and `px.core.to_pixel_buffer` functions exchange
@@ -238,7 +246,9 @@ captioned = px.draw.render(display, px.draw.add_fill(text_path, color=(1.0, 0.8,
 ## Image formats
 
 `px.io` reads and writes PNG, JPEG, TIFF, JPEG 2000, HTJ2K, WebP, BMP, PNM / PAM, EXR, TGA, HDR and DPX images as
-files or bytes.
+files or bytes. See [backend support by operation](https://sync-dev-org.github.io/pixtreme/reference/backends/#image-file-and-encoded-byte-operations)
+for formats and options. Read with `device="metal"` to get a Metal Frame, which the writers accept directly.
+Read and write pixels outside Metal graph recording.
 
 EXR reads support scanline and tiled, single- and multipart files across all ten compression tokens; writes produce
 single-part scanline files for the same ten tokens. Every path uses a pixtreme-owned implementation, with no OpenEXR
