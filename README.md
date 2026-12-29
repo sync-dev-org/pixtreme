@@ -48,6 +48,8 @@ doing the same work on the same machine, measured in two ways:
 - **B**: the CPU library starts and ends with host arrays and makes no GPU copies, while pixtreme still starts and
   ends with GPU `Frame`s.
 
+VMAF is the exception: in both ways, both libraries finish with the scores on the host.
+
 Each speed-up is the CPU library's median time divided by pixtreme's. This summary lists the conditions where
 pixtreme is at least 1.5 times as fast in both ways.
 
@@ -77,6 +79,8 @@ CUDA runtime 13.2, under WSL2 on Windows, from 2026-11-17 to 2026-11-22, with pi
 condition, including those where the CPU library is faster, with library versions, thread counts and output checks.
 Its [full results](https://sync-dev-org.github.io/pixtreme/performance/#full-results) give pixtreme's own timings,
 including operations without a CPU comparison.
+A separate [EXR comparison](https://sync-dev-org.github.io/pixtreme/performance/#exr-comparison-with-openexr) in the report
+runs OpenEXR on 24 threads, with pixtreme 3.10.1.
 
 ## Requirements
 
